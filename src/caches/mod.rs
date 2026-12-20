@@ -20,11 +20,50 @@ pub use memory::MemoryCache;
 pub use sqlite::SqliteCache;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
 pub enum StorageType {
     #[default]
+    #[serde(rename = "memory")]
     Memory,
+    #[serde(rename = "sqlite")]
     Sqlite,
+}
+
+impl StorageType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            StorageType::Memory => "memory",
+            StorageType::Sqlite => "sqlite",
+        }
+    }
+}
+
+impl std::fmt::Display for StorageType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.as_str())
+    }
+}
+
+impl std::str::FromStr for StorageType {
+    type Err = crate::errors::SdkError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "memory" => Ok(StorageType::Memory),
+            "sqlite" => Ok(StorageType::Sqlite),
+            other => Err(crate::errors::new_with_code(
+                crate::codes::Code::InvalidValue,
+                format!("invalid cache storage type: {other}"),
+            )),
+        }
+    }
+}
+
+impl TryFrom<&str> for StorageType {
+    type Error = crate::errors::SdkError;
+
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        s.parse()
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
