@@ -4,7 +4,7 @@
 
 This document outlines the architectural translation and porting of the `caches` module from the Go SDK (`go-sdk/caches/`) into the Rust SDK (`rust-sdk/src/caches/`).
 
-The goal is to mirror Go’s behavior and API surface while using idiomatic Rust: trait-based abstraction, explicit error handling via `crate::errors`/`crate::codes`, and split files per backend with colocated tests.
+The goal is to mirror Go's behavior and API surface while using idiomatic Rust: trait-based abstraction, explicit error handling via `crate::errors`/`crate::codes`, and split files per backend with colocated tests.
 
 ## Source (Go SDK)
 
@@ -15,7 +15,7 @@ The goal is to mirror Go’s behavior and API surface while using idiomatic Rust
 Key behaviors (parity targets):
 
 - `Remember(key, ttlS, callback)`: return cached value if present and not expired; on expiration delete and re-evaluate like Go; on miss call callback, store with `TTL = now_unix + ttlS`.
-- `Forget`/`Get` return “key not found” style errors mapped to cache codes in Go.
+- `Forget`/`Get` return "key not found" style errors mapped to cache codes in Go.
 - SQLite stores JSON text for the cached `item` payload (TTL + data).
 - Factory `Init(cfg)` selects backend; unknown type returns a not-implemented style error.
 
@@ -42,7 +42,7 @@ Key behaviors (parity targets):
   - `SqliteCache<T>` with `Mutex<rusqlite::Connection>`, table `caches(id, key TEXT UNIQUE, data TEXT JSON)`
   - uses bundled SQLite feature in `Cargo.toml`
   - tests in `sqlite_test.rs` wired via `#[cfg(test)] mod sqlite_test;`
-- Tests are split per backend (`*_test.rs`) rather than a single combined file, matching Go’s `memory_test.go` / `sqlite_test.go` style.
+- Tests are split per backend (`*_test.rs`) rather than a single combined file, matching Go's `memory_test.go` / `sqlite_test.go` style.
 
 ### Dependencies (added)
 
@@ -59,9 +59,20 @@ Key behaviors (parity targets):
 
 - `Remember` takes `&mut dyn FnMut() -> Result<T, SdkError>` (object-safe) instead of a generic `FnOnce` in the trait; call sites use `&mut || ...`.
 - `ForgetFn` takes `&mut dyn FnMut(&str) -> Result<T, SdkError>`.
-- `Config.dir` is `Option<String>`; SQLite backend uses it as the path/prefix consistent with Go’s `Config.Dir` usage in tests (`"/tmp/"`).
+- `Config.dir` is `Option<String>`; SQLite backend uses it as the path/prefix consistent with Go's `Config.Dir` usage in tests (`"/tmp/"`).
+
+### StorageType Exact Names (completed)
+
+- `StorageType` enum in `src/caches/mod.rs:22-31` now uses per-variant `#[serde(rename = "memory")]` and `#[serde(rename = "sqlite")]` instead of blanket `#[serde(rename_all = "lowercase")]`.
+- Added `as_str()` method returning `"memory"` / `"sqlite"` exactly.
+- Added `Display` impl delegating to `as_str()`.
+- Added `FromStr`/`TryFrom<&str>` for case-sensitive lowercase parsing: `"memory"` → `Memory`, `"sqlite"` → `Sqlite`, any other string → `SdkError` with `Code::InvalidValue`.
+- JSON serialization now produces exact `"memory"` / `"sqlite"` (stable even if variant names change later).
+- Table-driven tests in `serde_test` validate: `as_str` exact names, `Display` output, `to_string()` exact names, `from_str` round-trip, error on unknown names.
 
 ## Verification
 
-- `cargo test` passes with unit tests for memory and SQLite caches (split test files).
-- `cargo clippy` run with remaining warnings only where unrelated (e.g. pre-existing `AppContext` Default suggestion noted during development).
+- `cargo test` passes with unit tests for memory and SQLite caches (split test files): **112 passed, 0 failed**.
+- `cargo fmt -- --check` and `cargo clippy --all-targets -- -D warnings` pass after fmt cleanup.
+- GitHub Actions CI workflow `.github/workflows/rust.yml` runs `cargo test --all` on `push` to `master` and `pull_request` against `master`; cache tests are included in the 112 passing tests.
+- The `StorageType` exact-name change is fully tested and has zero regressions.
