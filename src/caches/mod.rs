@@ -19,13 +19,16 @@ mod sqlite_test;
 pub use memory::MemoryCache;
 pub use sqlite::SqliteCache;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
 pub enum StorageType {
+    #[default]
     Memory,
     Sqlite,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Config {
     pub storage_type: StorageType,
     /// Directory/prefix used by the SQLite backend (Go: `Config.Dir`).
@@ -101,5 +104,28 @@ where
             let sc = SqliteCache::<T>::new(&cfg)?;
             Ok(Box::new(sc))
         }
+    }
+}
+
+#[cfg(test)]
+mod serde_test {
+    use super::*;
+
+    #[test]
+    fn deserializes_snake_case_config() {
+        let cfg: Config =
+            serde_json::from_str(r#"{"storage_type": "sqlite", "dir": "cache.db"}"#)
+                .expect("config should deserialize");
+
+        assert_eq!(cfg.storage_type, StorageType::Sqlite);
+        assert_eq!(cfg.dir.as_deref(), Some("cache.db"));
+    }
+
+    #[test]
+    fn defaults_when_fields_are_missing() {
+        let cfg: Config = serde_json::from_str("{}").expect("empty object should deserialize");
+
+        assert_eq!(cfg.storage_type, StorageType::Memory);
+        assert_eq!(cfg.dir, None);
     }
 }

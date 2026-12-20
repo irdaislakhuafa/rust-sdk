@@ -80,6 +80,7 @@ The Go module provides object-storage backends (Minio, dummy) behind a common in
 ### Dummy (`dummy_test.rs`)
 
 Table-driven deterministic tests:
+
 - `test_dummy_put`: cases for dir normalization and result fields.
 - `test_dummy_del`: `DelParams` cases, all `Ok`.
 - `test_dummy_url`: `full_path` cases, including empty path; validates fixed dummy URL shape.
@@ -87,6 +88,7 @@ Table-driven deterministic tests:
 ### MinIO (`minio_test.rs`)
 
 Table-driven + env-gated integration:
+
 - `test_minio_init_invalid_endpoints`: deterministic invalid endpoint/init cases.
 - `test_minio_crud_table_driven`: gated by `MINIO_TEST_ACCESS_KEY` and `MINIO_TEST_SECRET_KEY`; optional `MINIO_TEST_HOST`, `MINIO_TEST_PORT`, `MINIO_TEST_BUCKET`, `MINIO_TEST_REGION`, `MINIO_TEST_SSL`, `MINIO_TEST_TOKEN`. For each case: `put` -> verify exists via `head_object` -> `url` presign parseable -> `del` -> verify removed. Uses unique UUID keys per case. Skips with `eprintln!` when env vars absent.
 
@@ -95,5 +97,3 @@ Table-driven + env-gated integration:
 - `cargo test` passes by default (MinIO CRUD integration skipped unless env vars are set).
 - Targeted: `cargo test --lib storage::dummy_test` / `cargo test --lib storage::minio_test`.
 - `todo.md` storage items marked complete.
-EOF
-echo done
